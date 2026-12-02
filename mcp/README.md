@@ -179,4 +179,4 @@ for the full agent-oriented guide.
 - Source & issues — [github.com/SpekoAI/mcp-dev-calls](https://github.com/SpekoAI/mcp-dev-calls)
 - Running on cloud agent platforms — [docs/agent-platforms.md](https://github.com/SpekoAI/mcp-dev-calls/blob/main/docs/agent-platforms.md)
 
-MIT © SpekoAI
+MIT © Speko Group, Inc.
