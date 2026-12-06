@@ -67,4 +67,4 @@ npm run dev:server        # backing API with watch
 npm run dev:mcp           # MCP over stdio with watch
 ```
 
-MIT © SpekoAI
+MIT © Speko Group, Inc.
