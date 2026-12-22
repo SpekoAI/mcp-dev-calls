@@ -147,6 +147,62 @@ describe("opt-out detection", () => {
     }
   });
 
+  it("matches don't/never-call opt-outs beyond 'don't call me' and 'never call me again'", () => {
+    for (const phrase of [
+      "Please don't call this number again.",
+      "Don't call us again",
+      "don't call here anymore",
+      "never call this number again",
+      "never call us again",
+      "don't call my number again",
+      "don't call this line",
+      "don't call again",
+      "don't call anymore",
+      "don't call any more.",
+      "Please don't call back.",
+      "No thanks, don't call back",
+    ]) {
+      expect(scanCalleeTurnsForOptOut([{ text: phrase }]).matched, phrase).toBe(true);
+    }
+  });
+
+  it("normalizes a curly apostrophe before matching and stores the straight form", () => {
+    expect(scanCalleeTurnsForOptOut([{ text: "please don\u2019t call me again" }])).toEqual({
+      matched: true,
+      phrase: "don't call me again",
+    });
+  });
+
+  it("collapses spaces but keeps line breaks, so the stored phrase stops at the line end", () => {
+    expect(scanCalleeTurnsForOptOut([{ text: "Don't   call me again\nMy reference is BLUE" }])).toEqual({
+      matched: true,
+      phrase: "Don't call me again",
+    });
+    expect(scanCalleeTurnsForOptOut([{ text: "Don't call me\nMy reference is BLUE" }])).toEqual({
+      matched: true,
+      phrase: "Don't call me",
+    });
+  });
+
+  it("does not match call-back, complaint, statement, or cancel phrases", () => {
+    for (const phrase of [
+      "I'll call you back",
+      "they never call me back about my order",
+      "you never call me anymore",
+      "If they never call again, please let us know.",
+      "we don't call it that",
+      "If we don't call back today, please call us tomorrow.",
+      "We don't call back on weekends.",
+      "They don't call us anymore, they fax it.",
+      "Don't call back before three. Call me at four.",
+      "Don't call any more customers today.",
+      // The callee keeping a booking the caller asked about must not self-DNC the business.
+      "don't cancel it",
+    ]) {
+      expect(scanCalleeTurnsForOptOut([{ text: phrase }]).matched, phrase).toBe(false);
+    }
+  });
+
   it("scans callee turns and returns the first matched phrase trimmed to 80 chars", () => {
     const longOptOut = `stop calling me ${"right now ".repeat(20)}`;
     const result = scanCalleeTurnsForOptOut([{ text: "hello" }, { text: longOptOut }]);

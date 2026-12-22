@@ -191,7 +191,10 @@ export function dncList(dir = resolveGuardStateDir()): Array<{ e164: string; ts:
   return [...readDncNet(dir).values()];
 }
 
-const OPT_OUT_TAIL = String.raw`(?:\s+[^.!?\n]{0,160})?`;
+// The tail stays on one line, so a stored phrase never carries the next line of the transcript.
+const OPT_OUT_TAIL = String.raw`(?:[^\S\n]+[^.!?\n]{0,160})?`;
+// Who or what the callee tells us not to call: "don't call us", "never call this number again".
+const OPT_OUT_CALL_TARGET = String.raw`(?:me|us|this\s+(?:number|line)|my\s+number|here)`;
 
 export const OPT_OUT_RE = new RegExp(
   [
@@ -205,10 +208,17 @@ export const OPT_OUT_RE = new RegExp(
     String.raw`^\s*(?:please\s+)?cancel\s*[.!?]*\s*$`,
     String.raw`\bopt\s+out\b`,
     String.raw`\bunsubscribe\b`,
-    String.raw`\bnever\s+call\s+me\s+again${OPT_OUT_TAIL}\b`,
+    // Needs a target and "again": "they never call me back", "you never call me anymore" and
+    // "if they never call again" are complaints or asides, not opt-outs.
+    String.raw`\bnever\s+call\s+${OPT_OUT_CALL_TARGET}\s+again${OPT_OUT_TAIL}\b`,
     String.raw`\bnever\s+contact\s+me${OPT_OUT_TAIL}\b`,
     String.raw`\bdo\s+not\s+call${OPT_OUT_TAIL}\b`,
     String.raw`\bdon'?t\s+call\s+me${OPT_OUT_TAIL}\b`,
+    // Wider "don't call" forms. Skip statements ("we don't call back on weekends", "they don't
+    // call us anymore, they fax"), and take a bare "back" or "any more" only at a clause end, so
+    // "don't call back before three" and "don't call any more customers" stay unmatched.
+    // "we don't call it that" has no target and never matches.
+    String.raw`(?<!\b(?:i|we|you|they)\s+)\bdon'?t\s+call\s+(?:${OPT_OUT_CALL_TARGET}|again|anymore|(?:back|any\s+more)(?=\s*(?:[.!?,;\n]|$)))${OPT_OUT_TAIL}\b`,
     String.raw`\btake\s+me\s+off(?:\s+your\s+list)?${OPT_OUT_TAIL}\b`,
     String.raw`\btake\s+my\s+number\s+off(?:\s+your\s+list)?${OPT_OUT_TAIL}\b`,
     String.raw`\bremove\s+me\s+from\s+your\s+list${OPT_OUT_TAIL}\b`,
@@ -218,9 +228,19 @@ export const OPT_OUT_RE = new RegExp(
   "i",
 );
 
+// Transcripts often spell "don't" with a typographic apostrophe (U+2019), which OPT_OUT_RE would
+// miss. Straighten quotes and collapse runs of spaces before matching, but keep line breaks:
+// OPT_OUT_TAIL stops at one. The stored phrase is the normalized text.
+function normalizeCalleeText(text: string): string {
+  return text
+    .replace(/[\u2018\u2019\u201A\u201B\u02BC]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/[^\S\n]+/g, " ");
+}
+
 export function scanCalleeTurnsForOptOut(turns: Array<{ text: string }>): { matched: boolean; phrase?: string } {
   for (const turn of turns) {
-    const match = turn.text.match(OPT_OUT_RE);
+    const match = normalizeCalleeText(turn.text).match(OPT_OUT_RE);
     if (match?.[0]) {
       return { matched: true, phrase: match[0].trim().slice(0, 80) };
     }
