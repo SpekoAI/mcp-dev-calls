@@ -195,6 +195,17 @@ export function dncList(dir = resolveGuardStateDir()): Array<{ e164: string; ts:
 const OPT_OUT_TAIL = String.raw`(?:[^\S\n]+[^.!?\n]{0,160})?`;
 // Who or what the callee tells us not to call: "don't call us", "never call this number again".
 const OPT_OUT_CALL_TARGET = String.raw`(?:me|us|this\s+(?:number|line)|my\s+number|here)`;
+// Optional word between the negation and "call": "don't ever call me again", "never ever call".
+// Not "just": "don't just call us, you can also book online" means "not only", not an opt-out.
+const OPT_OUT_CALL_ADVERB = String.raw`(?:(?:ever(?:\s+again)?|please)\s+)?`;
+// Skips a statement on the same line: "we don't call back", "we usually don't call back", "if they
+// never call us again". Not "you": "I'm asking that you don't call us again" is a request.
+const OPT_OUT_NOT_A_STATEMENT = String.raw`(?<!\b(?:i|we|they)(?:[^\S\n]+(?:\w+ly|just))?[^\S\n]+)`;
+// A time limit is not an opt-out: "don't call us back before three", "don't call again until Friday".
+const OPT_OUT_NO_TIME_LIMIT = String.raw`(?!(?:[^\S\n]+(?:back|again))?[^\S\n]+(?:before|until|till|after)\b)`;
+// A bare "back" or "any more" counts only at a clause end, so "don't call any more customers" and
+// "don't call back today" stay unmatched.
+const OPT_OUT_CLAUSE_END = String.raw`(?=\s*(?:[.!?,;\n]|$))`;
 
 export const OPT_OUT_RE = new RegExp(
   [
@@ -210,15 +221,14 @@ export const OPT_OUT_RE = new RegExp(
     String.raw`\bunsubscribe\b`,
     // Needs a target and "again": "they never call me back", "you never call me anymore" and
     // "if they never call again" are complaints or asides, not opt-outs.
-    String.raw`\bnever\s+call\s+${OPT_OUT_CALL_TARGET}\s+again${OPT_OUT_TAIL}\b`,
+    String.raw`${OPT_OUT_NOT_A_STATEMENT}\bnever\s+${OPT_OUT_CALL_ADVERB}call\s+${OPT_OUT_CALL_TARGET}\s+again${OPT_OUT_TAIL}\b`,
     String.raw`\bnever\s+contact\s+me${OPT_OUT_TAIL}\b`,
-    String.raw`\bdo\s+not\s+call${OPT_OUT_TAIL}\b`,
+    String.raw`\bdo\s+not\s+${OPT_OUT_CALL_ADVERB}call${OPT_OUT_TAIL}\b`,
     String.raw`\bdon'?t\s+call\s+me${OPT_OUT_TAIL}\b`,
-    // Wider "don't call" forms. Skip statements ("we don't call back on weekends", "they don't
-    // call us anymore, they fax"), and take a bare "back" or "any more" only at a clause end, so
-    // "don't call back before three" and "don't call any more customers" stay unmatched.
+    // Wider "don't call" forms. The adverb sits here, not on the plain "don't call me" line above
+    // (unchanged from before), so the statement guard also covers "they don't ever call me back".
     // "we don't call it that" has no target and never matches.
-    String.raw`(?<!\b(?:i|we|you|they)\s+)\bdon'?t\s+call\s+(?:${OPT_OUT_CALL_TARGET}|again|anymore|(?:back|any\s+more)(?=\s*(?:[.!?,;\n]|$)))${OPT_OUT_TAIL}\b`,
+    String.raw`${OPT_OUT_NOT_A_STATEMENT}\bdon'?t\s+${OPT_OUT_CALL_ADVERB}call\s+(?:${OPT_OUT_CALL_TARGET}|again|anymore|(?:back(?:\s+(?:ever\s+)?again)?|any\s+more)${OPT_OUT_CLAUSE_END})${OPT_OUT_NO_TIME_LIMIT}${OPT_OUT_TAIL}\b`,
     String.raw`\btake\s+me\s+off(?:\s+your\s+list)?${OPT_OUT_TAIL}\b`,
     String.raw`\btake\s+my\s+number\s+off(?:\s+your\s+list)?${OPT_OUT_TAIL}\b`,
     String.raw`\bremove\s+me\s+from\s+your\s+list${OPT_OUT_TAIL}\b`,
@@ -229,12 +239,14 @@ export const OPT_OUT_RE = new RegExp(
 );
 
 // Transcripts often spell "don't" with a typographic apostrophe (U+2019), which OPT_OUT_RE would
-// miss. Straighten quotes and collapse runs of spaces before matching, but keep line breaks:
-// OPT_OUT_TAIL stops at one. The stored phrase is the normalized text.
+// miss. Straighten quotes and the ellipsis, and collapse runs of spaces before matching. Every
+// line break becomes "\n" and stays: OPT_OUT_TAIL stops at one.
 function normalizeCalleeText(text: string): string {
   return text
+    .replace(/\r\n?|[\u2028\u2029]/g, "\n")
     .replace(/[\u2018\u2019\u201A\u201B\u02BC]/g, "'")
     .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/\u2026/g, "...")
     .replace(/[^\S\n]+/g, " ");
 }
 
@@ -242,7 +254,8 @@ export function scanCalleeTurnsForOptOut(turns: Array<{ text: string }>): { matc
   for (const turn of turns) {
     const match = normalizeCalleeText(turn.text).match(OPT_OUT_RE);
     if (match?.[0]) {
-      return { matched: true, phrase: match[0].trim().slice(0, 80) };
+      // A target can span a line break ("this\nnumber"); store the phrase on one line.
+      return { matched: true, phrase: match[0].replace(/\s+/g, " ").trim().slice(0, 80) };
     }
   }
   return { matched: false };
