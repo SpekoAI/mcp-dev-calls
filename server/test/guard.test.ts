@@ -257,6 +257,63 @@ describe("opt-out detection", () => {
     }
   });
 
+  it("matches list-removal, no-contact and no-more-calls opt-outs", () => {
+    for (const phrase of [
+      "Please take us off your list.",
+      "take us off the calling list",
+      "Get me off this list!",
+      "take this number off your call list",
+      "Can you remove us from your list?",
+      "remove me from the list",
+      "Please remove this number from your list.",
+      "delete our number from all your lists",
+      "Please remove this number.",
+      "don't contact me again",
+      "please don\u2019t contact us again",
+      "do not contact me",
+      "never contact us again",
+      "do not contact this number",
+      "stop contacting us",
+      "No more calls please.",
+      "Please, no more calls.",
+      "Thank you. No more calls to this number.",
+      "I don't want any more calls",
+      "We do not want any more calls from you.",
+      "I don't want your calls",
+      // A request in the second person is not a statement.
+      "I'd like you to take us off your list.",
+    ]) {
+      expect(scanCalleeTurnsForOptOut([{ text: phrase }]).matched, phrase).toBe(true);
+    }
+  });
+
+  it("does not match list, contact or call phrases a business says in ordinary talk", () => {
+    for (const phrase of [
+      "Let me take you off hold.",
+      "Can you take us off speaker?",
+      "I can take that item off your order.",
+      "I'll remove this number from the invoice.",
+      "Should I remove this number from your account?",
+      "We'll take you off the waiting list.",
+      "You are on the list.",
+      "I'll put you on our list.",
+      "We don't contact customers by phone.",
+      "They don't contact us directly.",
+      "They never contact us.",
+      "Don't contact the front desk, use the website.",
+      "Don't contact us before nine.",
+      "Please do not contact us until Monday.",
+      "Sorry, we take no more calls after five.",
+      "No more calls after five.",
+      "There are no more calls in the queue.",
+      "We don't want any more calls today, the kitchen is closed.",
+      "I don't want to miss your call.",
+      "We don't want any more delays.",
+    ]) {
+      expect(scanCalleeTurnsForOptOut([{ text: phrase }]).matched, phrase).toBe(false);
+    }
+  });
+
   it("scans callee turns and returns the first matched phrase trimmed to 80 chars", () => {
     const longOptOut = `stop calling me ${"right now ".repeat(20)}`;
     const result = scanCalleeTurnsForOptOut([{ text: "hello" }, { text: longOptOut }]);
