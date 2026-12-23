@@ -207,11 +207,20 @@ const OPT_OUT_NO_TIME_LIMIT = String.raw`(?!(?:[^\S\n]+(?:back|again))?[^\S\n]+(
 // "don't call back today" stay unmatched.
 const OPT_OUT_CLAUSE_END = String.raw`(?=\s*(?:[.!?,;\n]|$))`;
 
+// A caller's list, as the callee names it: "your list", "the calling list", "all your call lists".
+const OPT_OUT_LIST = String.raw`(?:all\s+)?(?:of\s+)?(?:your|the|this|that)\s+(?:(?:call|calling|phone|contact|marketing|mailing)\s+)?lists?`;
+// Who must not be contacted. Narrower than OPT_OUT_CALL_TARGET: "contact here" is not a phrase.
+const OPT_OUT_CONTACT_TARGET = String.raw`(?:me|us|this\s+(?:number|line))`;
+// What the callee wants off that list. "me" and "my number" keep their own wider lines below.
+const OPT_OUT_LIST_ENTRY = String.raw`(?:me|us|(?:this|my|our)\s+(?:phone\s+)?number)`;
+// "until" and the like, hours and weekdays: "no more calls after five" limits when, not whether.
+const OPT_OUT_NO_LATER_LIMIT = String.raw`(?![^.!?\n]{0,60}\b(?:before|until|till|after|today|tonight|tomorrow|this\s+(?:morning|afternoon|evening|week)|right\s+now|at\s+the\s+moment)\b)`;
+
 export const OPT_OUT_RE = new RegExp(
   [
     String.raw`^\s*(?:please\s+)?stop\s*[.!?]*\s*$`,
     String.raw`\bstop\s+calling(?:\s+me)?${OPT_OUT_TAIL}\b`,
-    String.raw`\bstop\s+contacting\s+me${OPT_OUT_TAIL}\b`,
+    String.raw`\bstop\s+contacting\s+${OPT_OUT_CONTACT_TARGET}${OPT_OUT_TAIL}\b`,
     String.raw`\bstop\s+bothering\s+me${OPT_OUT_TAIL}\b`,
     String.raw`\bquit\s+calling${OPT_OUT_TAIL}\b`,
     // Bare-utterance only: businesses legitimately say "I'll cancel it" when the CALLER
@@ -234,6 +243,16 @@ export const OPT_OUT_RE = new RegExp(
     String.raw`\bremove\s+me\s+from\s+your\s+list${OPT_OUT_TAIL}\b`,
     String.raw`\bremove\s+my\s+number${OPT_OUT_TAIL}\b`,
     String.raw`\blose\s+my\s+number${OPT_OUT_TAIL}\b`,
+    // The list must be named: "take us off hold" and "remove this number from the invoice" are not
+    // opt-outs. "we'll take you off the list" has no entry word and never matches.
+    String.raw`${OPT_OUT_NOT_A_STATEMENT}\b(?:take|get)\s+${OPT_OUT_LIST_ENTRY}\s+off\s+(?:of\s+)?${OPT_OUT_LIST}\b`,
+    String.raw`${OPT_OUT_NOT_A_STATEMENT}\b(?:remove|delete)\s+${OPT_OUT_LIST_ENTRY}\s+from\s+${OPT_OUT_LIST}\b`,
+    // Bare "remove this number" only at a clause end, for the same reason.
+    String.raw`${OPT_OUT_NOT_A_STATEMENT}\bremove\s+this\s+(?:phone\s+)?number${OPT_OUT_CLAUSE_END}`,
+    String.raw`${OPT_OUT_NOT_A_STATEMENT}\b(?:don'?t|do\s+not|never)\s+${OPT_OUT_CALL_ADVERB}contact\s+${OPT_OUT_CONTACT_TARGET}\b${OPT_OUT_NO_LATER_LIMIT}${OPT_OUT_TAIL}`,
+    // "No more calls" opens a clause as a demand; mid-clause it is a report ("we got no more calls").
+    String.raw`(?:^|[.!?,;\n][^\S\n]*|\bplease\s+)no\s+more\s+(?:phone\s+)?calls(?:\s+(?:please|to\s+${OPT_OUT_CONTACT_TARGET}|from\s+you))?${OPT_OUT_CLAUSE_END}`,
+    String.raw`\b(?:i|we)\s+(?:don'?t|do\s+not)\s+want\s+(?:any\s+more|any\s+further|more|(?:any\s+)?(?:of\s+)?(?:your|these))\s+(?:phone\s+)?calls\b${OPT_OUT_NO_LATER_LIMIT}${OPT_OUT_TAIL}`,
   ].join("|"),
   "i",
 );
