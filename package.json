@@ -9,6 +9,11 @@
   "homepage": "https://github.com/SpekoAI/mcp-dev-calls",
   "repository": { "type": "git", "url": "git+https://github.com/SpekoAI/mcp-dev-calls.git" },
   "workspaces": ["server", "mcp"],
+  "overrides": {
+    "tsup": {
+      "esbuild": "0.28.1"
+    }
+  },
   "engines": { "node": ">=20" },
   "scripts": {
     "build": "npm run build --workspaces",
