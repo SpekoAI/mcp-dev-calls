@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveOutTarget } from "../src/cli/_shared/artifact.js";
 
@@ -12,10 +13,10 @@ describe("resolveOutTarget", () => {
   it("auto-names inside an explicit directory", () => {
     expect(
       resolveOutTarget({ out: "/out", outIsDir: true, isTTY: true, ext: "mp3", id: "abc", cwd: "/x" }),
-    ).toEqual({ mode: "file", path: "/out/abc.mp3" });
+    ).toEqual({ mode: "file", path: join("/out", "abc.mp3") });
     expect(resolveOutTarget({ out: "outdir/", isTTY: true, ext: "wav", id: "id1", cwd: "/x" })).toEqual({
       mode: "file",
-      path: "outdir/id1.wav",
+      path: join("outdir/", "id1.wav"),
     });
   });
 
@@ -26,11 +27,11 @@ describe("resolveOutTarget", () => {
   it("auto-names in cwd interactively, honoring SPEKO_OUTPUT_DIR", () => {
     expect(resolveOutTarget({ isTTY: true, ext: "wav", id: "zz", cwd: "/home" })).toEqual({
       mode: "file",
-      path: "/home/zz.wav",
+      path: join("/home", "zz.wav"),
     });
     expect(resolveOutTarget({ isTTY: true, outputDir: "/aud", ext: "mp3", id: "i", cwd: "/home" })).toEqual({
       mode: "file",
-      path: "/aud/i.mp3",
+      path: join("/aud", "i.mp3"),
     });
   });
 });
